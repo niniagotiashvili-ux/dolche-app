@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>კონტენტისა და სწრაფი პასუხების ასისტენტი</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Data Controls -->
+    <header class="app-header">
+      <div class="header-main">
+        <div class="brand-block">
+          <div class="brand-badge" aria-hidden="true">🍕🥂</div>
+          <div>
+            <h1>კონტენტისა და სწრაფი პასუხების ასისტენტი</h1>
+            <p class="subtitle">პიცერია დოლჩე • ქეითერინგი / ლა ფურშე — 100% ოფლაინ ბრაუზერის ინსტრუმენტი</p>
+          </div>
+        </div>
+
+        <div class="data-controls">
+          <label class="btn btn-primary file-upload-btn" for="excelFileInput">
+            <span aria-hidden="true">📂</span>
+            <span>Excel ფაილის ატვირთვა</span>
+          </label>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="sr-only">
+
+          <button type="button" id="clearStorageBtn" class="btn btn-danger-outline">
+            <span aria-hidden="true">🗑️</span>
+            <span>ბრაუზერში შენახული მონაცემების წაშლა</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status strip: file info, offline notice -->
+      <div class="status-bar" id="dataStatusBar">
+        <span class="status-pill" id="fileStatusText">ფაილი ატვირთული არ არის</span>
+        <span class="status-pill status-pill-muted" id="uploadDateText">ბოლო განახლება: —</span>
+      </div>
+
+      <!-- Stale Data Banner (30+ days) -->
+      <div class="alert alert-warning hidden" id="staleDataWarning" role="alert">
+        <span class="alert-icon" aria-hidden="true">⏳</span>
+        <span>ყურადღება: Excel ფაილი 30 დღეზე მეტი ხნის წინ არის ატვირთული. გთხოვთ, განაახლოთ მონაცემები.</span>
+      </div>
+
+      <!-- Validation Summary Banner / Expandable Warnings -->
+      <div class="alert alert-caution hidden" id="validationAlertBox" role="alert">
+        <div class="alert-header-row">
+          <div class="alert-title-wrap">
+            <span class="alert-icon" aria-hidden="true">⚠️</span>
+            <strong id="validationSummaryTitle">შემოწმების გაფრთხილება: აღმოჩენილია მონაცემთა ხარვეზები</strong>
+          </div>
+          <button type="button" class="btn-link" id="toggleValidationDetailsBtn" aria-expanded="false">
+            დეტალების ნახვა
+          </button>
+        </div>
+        <ul class="validation-list hidden" id="validationDetailsList"></ul>
+      </div>
+
+      <!-- Action Feedback Toast / Banner -->
+      <div class="alert alert-info hidden" id="actionFeedbackBanner" role="status" aria-live="polite"></div>
+    </header>
+
+    <!-- Primary Workspace Tabs -->
+    <nav class="main-tabs" role="tablist" aria-label="ძირითადი სექციები">
+      <button
+        type="button"
+        class="tab-btn active"
+        id="tabContentStudio"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panelContentStudio"
+        data-tab="content"
+      >
+        <span aria-hidden="true">✍️</span>
+        <span>კონტენტის გეგმა და პოსტები</span>
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        id="tabQuickReplies"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panelQuickReplies"
+        data-tab="replies"
+      >
+        <span aria-hidden="true">💬</span>
+        <span>სწრაფი პასუხები (Messenger)</span>
+      </button>
+    </nav>
+
+    <!-- Global Business & Tone Bar (Quick Switchers) -->
+    <section class="context-bar card" aria-label="ბიზნესისა და ტონის არჩევა">
+      <div class="context-group">
+        <span class="control-label">აირჩიეთ ბიზნესი</span>
+        <div class="segmented-control" role="group" aria-label="ბიზნესის არჩევა">
+          <button type="button" class="seg-btn active" data-business="pizzeria" id="bizBtnPizzeria">
+            <span aria-hidden="true">🍕</span>
+            <span>პიცერია დოლჩე</span>
+          </button>
+          <button type="button" class="seg-btn" data-business="catering" id="bizBtnCatering">
+            <span aria-hidden="true">🥂</span>
+            <span>ქეითერინგი</span>
+          </button>
+        </div>
+        <span class="helper-hint" id="businessContextHint">პიცერია და კაფე-ბარი</span>
+      </div>
+
+      <div class="context-group">
+        <span class="control-label">მიმართვის ტონი</span>
+        <div class="segmented-control" role="group" aria-label="ტონის არჩევა">
+          <button type="button" class="seg-btn active" data-tone="formal" id="toneBtnFormal">
+            <span>თქვენობით</span>
+          </button>
+          <button type="button" class="seg-btn" data-tone="informal" id="toneBtnInformal">
+            <span>შენობით</span>
+          </button>
+        </div>
+        <span class="helper-hint" id="toneContextHint">თავაზიანი და პროფესიონალური ფორმა</span>
+      </div>
+    </section>
+
+    <!-- WORKSPACE 1: CONTENT STUDIO -->
+    <main>
+      <section
+        id="panelContentStudio"
+        class="workspace-panel"
+        role="tabpanel"
+        aria-labelledby="tabContentStudio"
+      >
+        <div class="workspace-intro card">
+          <div>
+            <h2 id="contentStudioHeading">კონტენტის გეგმა და პოსტები — პიცერია დოლჩე</h2>
+            <p class="muted-text" id="contentStudioSubheading">
+              ჯერ შეათანხმეთ კომუნიკაციის პრინციპები და კონტენტ-სვეტი, შემდეგ კი მიიღეთ მზა ტექსტი და ფოტო/ვიდეო გადაღების რჩევები.
+            </p>
+          </div>
+          <div class="channel-selector-wrap">
+            <span class="control-label">არხი / ფორმატი</span>
+            <div class="chip-group" role="group" aria-label="არხის არჩევა" id="channelSelectorGroup">
+              <button type="button" class="chip-btn active" data-channel="facebook">Facebook</button>
+              <button type="button" class="chip-btn" data-channel="instagram">Instagram</button>
+              <button type="button" class="chip-btn" data-channel="tiktok">TikTok</button>
+              <button type="button" class="chip-btn" data-channel="plan">ზოგადი პოსტ-გეგმა</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 1: Principles & Content Pillars Alignment -->
+        <div class="studio-grid">
+          <div class="card alignment-card">
+            <div class="section-header">
+              <span class="step-badge">1</span>
+              <div>
+                <h3>კომუნიკაციის პრინციპები და სვეტები</h3>
+                <p class="muted-text">საფუძველი, რომ პოსტები იყოს თანმიმდევრული და ბრენდზე მორგებული</p>
+              </div>
+            </div>
+
+            <div class="principles-box" id="communicationPrinciplesBox">
+              <h4 class="sub-heading">📌 მთავარი პრინციპები ამ ბიზნესისთვის</h4>
+              <ul class="principles-list" id="principlesList"></ul>
+              <div class="channel-tip-box" id="channelRuleTip"></div>
+            </div>
+
+            <div class="field-block">
+              <label class="control-label" for="pillarSelect">აირჩიეთ კონტენტ-სვეტი (მიმართულება)</label>
+              <div class="pillar-cards" id="pillarSelectorList"></div>
+            </div>
+
+            <div class="field-block">
+              <label class="control-label" for="topicSelect">აირჩიეთ კონკრეტული თემა</label>
+              <select id="topicSelect" class="form-select"></select>
+              <p class="helper-hint" id="topicAngleHint"></p>
+            </div>
+
+            <div class="field-block">
+              <label class="control-label" for="contentProductSelect">
+                Excel-დან პროდუქტის/სერვისის ჩასმა (არასავალდებულო)
+              </label>
+              <select id="contentProductSelect" class="form-select">
+                <option value="">— პროდუქტის გარეშე (ზოგადი პოსტი) —</option>
+              </select>
+              <label class="checkbox-row">
+                <input type="checkbox" id="includeGeneralInfoCheckbox" checked>
+                <span>თუ Excel-ში შევსებულია, დაამატე მისამართი/საათები/მენიუს ბმული</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="bilingualPostCheckbox" checked>
+                <span>ორივე ენაზე (ქართული + ინგლისური ერთ ბლოკში)</span>
+              </label>
+              <p class="helper-hint hidden" id="contentExcelWarning"></p>
+            </div>
+
+            <div class="studio-actions">
+              <button type="button" id="regeneratePostBtn" class="btn btn-secondary">
+                <span aria-hidden="true">🔄</span>
+                <span>ვარიანტის განახლება</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Generated Copy & Media Guidance -->
+          <div class="studio-outputs">
+            <div class="card output-card">
+              <div class="output-header">
+                <div>
+                  <span class="step-badge">2</span>
+                  <h3 class="inline-title">მზა პოსტის ტექსტი (ქოფი)</h3>
+                </div>
+                <button type="button" id="copyPostBtn" class="btn btn-primary">
+                  <span aria-hidden="true">📋</span>
+                  <span>ტექსტის დაკოპირება</span>
+                </button>
+              </div>
+              <p class="muted-text" id="postMetaSummary"></p>
+              <textarea
+                id="generatedPostCopy"
+                class="output-textarea"
+                rows="12"
+                aria-label="მზა პოსტის ტექსტი"
+              ></textarea>
+              <div class="copy-feedback hidden" id="postCopyFeedback"></div>
+            </div>
+
+            <div class="card output-card media-card">
+              <div class="output-header">
+                <div>
+                  <span class="step-badge">3</span>
+                  <h3 class="inline-title">როგორი ფოტო თუ ვიდეო მასალა მოუხდება</h3>
+                </div>
+                <button type="button" id="copyMediaBtn" class="btn btn-secondary">
+                  <span aria-hidden="true">🎥</span>
+                  <span>მედია რჩევების დაკოპირება</span>
+                </button>
+              </div>
+              <div class="media-guidance-grid" id="mediaGuidanceGrid"></div>
+              <div class="copy-feedback hidden" id="mediaCopyFeedback"></div>
+            </div>
+
+            <!-- Optional Weekly Plan View when "ზოგადი პოსტ-გეგმა" is active -->
+            <div class="card output-card hidden" id="weeklyPlanCard">
+              <div class="output-header">
+                <div>
+                  <h3>📅 კვირის რეკომენდებული პოსტ-გეგმა</h3>
+                  <p class="muted-text">დაბალანსებული რიტმი პოსტების დაგეგმვისთვის</p>
+                </div>
+              </div>
+              <div class="weekly-plan-list" id="weeklyPlanList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKSPACE 2: QUICK MESSENGER REPLIES -->
+      <section
+        id="panelQuickReplies"
+        class="workspace-panel hidden"
+        role="tabpanel"
+        aria-labelledby="tabQuickReplies"
+      >
+        <div class="replies-grid">
+          <!-- Left: Selection Controls -->
+          <div class="card replies-controls-card">
+            <div class="section-header">
+              <span class="step-badge">1</span>
+              <div>
+                <h2>სწრაფი პასუხები (Messenger)</h2>
+                <p class="muted-text">აირჩიეთ პროდუქტი/სერვისი და კითხვის შაბლონი Excel-იდან</p>
+              </div>
+            </div>
+
+            <div class="alert alert-info" id="noExcelRepliesPrompt">
+              <span>ატვირთეთ Excel ფაილი ზედა ღილაკით „Excel ფაილის ატვირთვა“, რომ გამოჩნდეს პროდუქტები, ზოგადი ინფორმაცია და შაბლონები.</span>
+            </div>
+
+            <div id="repliesFormFields" class="hidden">
+              <div class="field-block">
+                <label class="control-label" for="replySearchInput">ძიება პროდუქტში ან შაბლონში</label>
+                <input
+                  type="search"
+                  id="replySearchInput"
+                  class="form-input"
+                  placeholder="მაგ: მარგარიტა, ფურშეტი, მისამართი..."
+                >
+              </div>
+
+              <div class="field-block">
+                <label class="control-label" for="replyProductSelect">პროდუქტი / მომსახურება</label>
+                <select id="replyProductSelect" class="form-select"></select>
+                <p class="helper-hint" id="replyProductHint"></p>
+              </div>
+
+              <div class="field-block">
+                <label class="control-label" for="replyVariantSelect">ვარიანტი (მასალა / ზომა / ფასი)</label>
+                <select id="replyVariantSelect" class="form-select"></select>
+                <div class="variant-details-box hidden" id="variantDetailsBox"></div>
+              </div>
+
+              <div class="field-block">
+                <label class="control-label" for="replyTemplateSelect">მომხმარებლის კითხვა / შაბლონი</label>
+                <select id="replyTemplateSelect" class="form-select"></select>
+                <p class="helper-hint" id="replyTemplateRequiredHint"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Preview & Copy -->
+          <div class="card replies-preview-card">
+            <div class="output-header">
+              <div>
+                <span class="step-badge">2</span>
+                <h3 class="inline-title">მზა პასუხი Messenger-ისთვის</h3>
+              </div>
+              <button type="button" id="copyReplyBtn" class="btn btn-primary" disabled>
+                <span aria-hidden="true">📋</span>
+                <span>პასუხის დაკოპირბა</span>
+              </button>
+            </div>
+
+            <!-- Incomplete / Blocked warning -->
+            <div class="alert alert-danger hidden" id="incompleteReplyWarning" role="alert">
+              <span class="alert-icon" aria-hidden="true">⛔</span>
+              <div>
+                <strong id="incompleteReplyTitle">პასუხი მზად არ არის: შევსებული არ არის ყველა საჭირო მონაცემი.</strong>
+                <ul class="missing-fields-list" id="missingFieldsList"></ul>
+              </div>
+            </div>
+
+            <!-- Ready Badge -->
+            <div class="ready-status-pill hidden" id="replyReadyBadge">
+              <span aria-hidden="true">✅</span>
+              <span>პასუხი მზად არის დასაკოპირებლად</span>
+            </div>
+
+            <textarea
+              id="replyPreviewText"
+              class="output-textarea reply-textarea"
+              rows="11"
+              readonly
+              aria-label="მზა პასუხის ტექსტი"
+              placeholder="ატვირთეთ Excel ფაილი და აირჩიეთ შაბლონი პასუხის სანახავად..."
+            ></textarea>
+
+            <div class="copy-feedback hidden" id="replyCopyFeedback"></div>
+
+            <!-- General Info Quick Reference Drawer -->
+            <details class="general-info-drawer" id="generalInfoDrawer">
+              <summary>ℹ️ Excel-ში არსებული ზოგადი ინფორმაციის ნახვა</summary>
+              <div class="general-info-table-wrap" id="generalInfoPreviewList">
+                <p class="muted-text">მონაცემები არ არის ჩატვირთული.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Local SheetJS Bundle (Offline-Capable) -->
+  <script src="lib/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
